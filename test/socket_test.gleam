@@ -15,6 +15,7 @@ import gleam/list
 import gleam/option.{None, Some}
 import roost/frame as roost_frame
 import support/fake_transport as fake
+import support/phoenix_frame
 
 // 24 hours — long enough that no test here sees a heartbeat tick unless it
 // asks for one.
@@ -291,7 +292,7 @@ pub fn heartbeat_replies_fall_out_as_unknown_topic_drops_test() {
   process.sleep(50)
   fake.enqueue_text(
     f,
-    roost_frame.encode_reply(
+    phoenix_frame.encode_reply(
       join_ref: None,
       ref: "2",
       topic: roost_frame.heartbeat_topic,
@@ -372,7 +373,7 @@ fn join_ok(
 }
 
 fn ok_reply(topic: String, ref: String) -> String {
-  roost_frame.encode_reply(
+  phoenix_frame.encode_reply(
     join_ref: Some(ref),
     ref: ref,
     topic: topic,
@@ -382,7 +383,7 @@ fn ok_reply(topic: String, ref: String) -> String {
 }
 
 fn server_push(topic: String, event: String) -> String {
-  roost_frame.encode(
+  phoenix_frame.encode(
     join_ref: None,
     ref: None,
     topic: topic,

@@ -12,7 +12,7 @@ import aquamarine/socket
 import aquamarine/transport
 import beryl
 import beryl/channel as bchannel
-import beryl/supervisor
+import beryl/transport/server as transport_server
 import beryl/wire
 import beryl_mist as mist_transport
 import gleam/bytes_tree
@@ -20,8 +20,6 @@ import gleam/dynamic/decode
 import gleam/erlang/process
 import gleam/http/response
 import gleam/json
-import gleam/option.{Some}
-import gleam/otp/actor
 import gleam/otp/static_supervisor
 import gleam/result
 import gleam/string
@@ -32,7 +30,7 @@ const test_path: String = "/socket/websocket"
 /// A running beryl instance plus the port its mist listener bound to, and the
 /// listener's own supervisor so a test can take the server away.
 type TestServer {
-  TestServer(channels: beryl.Channels, port: Int, listener: process.Pid)
+  TestServer(sockets: beryl.Sockets, port: Int, listener: process.Pid)
 }
 
 pub fn joins_a_channel_and_receives_a_server_push_test() {
@@ -52,12 +50,13 @@ pub fn joins_a_channel_and_receives_a_server_push_test() {
   // Give the server a moment to register the socket as a subscriber.
   process.sleep(50)
 
-  beryl.broadcast(
-    server.channels,
-    "test:lobby",
-    "tick",
-    json.object([#("n", json.int(42))]),
-  )
+  let assert Ok(Nil) =
+    beryl.broadcast(
+      server.sockets,
+      "test:lobby",
+      "tick",
+      json.object([#("n", json.int(42))]),
+    )
 
   let assert Ok(incoming) = channel.receive(ch, 500)
   assert incoming.event == "tick"
@@ -161,12 +160,13 @@ pub fn serves_two_topics_over_one_socket_test() {
 
   // A broadcast to lobby must not appear on echo.
   process.sleep(50)
-  beryl.broadcast(
-    server.channels,
-    "test:lobby",
-    "tick",
-    json.object([#("n", json.int(7))]),
-  )
+  let assert Ok(Nil) =
+    beryl.broadcast(
+      server.sockets,
+      "test:lobby",
+      "tick",
+      json.object([#("n", json.int(7))]),
+    )
 
   let assert Ok(incoming) = channel.receive(lobby, 500)
   assert incoming.topic == "test:lobby"
@@ -290,12 +290,13 @@ pub fn reconnects_and_rejoins_after_the_server_goes_away_test() {
 
   // The `Channel` from before the drop still works — same actor, same subject.
   process.sleep(100)
-  beryl.broadcast(
-    replacement.channels,
-    "test:lobby",
-    "tick",
-    json.object([#("n", json.int(1))]),
-  )
+  let assert Ok(Nil) =
+    beryl.broadcast(
+      replacement.sockets,
+      "test:lobby",
+      "tick",
+      json.object([#("n", json.int(1))]),
+    )
   let assert Ok(incoming) = channel.receive(lobby, 5000)
   assert incoming.event == "tick"
   assert incoming.topic == "test:lobby"
@@ -326,7 +327,7 @@ pub fn surfaces_a_server_side_join_rejection_test() {
       payload: json.object([]),
       codec: phoenix.codec(),
     )
-    == Error(error.JoinRejected("error"))
+    == Error(error.JoinRejected("nope"))
 }
 
 /// Stand up a beryl instance with the test channels registered and a mist
@@ -338,81 +339,77 @@ fn start_server() -> TestServer {
 /// Same, on a specific port — so a test can put a fresh server back where the
 /// old one was and watch a client find its way home.
 fn start_server_on(port: Int) -> TestServer {
-  let assert Ok(channels) = start_supervised(beryl.config(wire.phoenix_codec()))
-  register_channels(channels)
-  let #(bound, listener) = start_mist(channels, port)
-  TestServer(channels, bound, listener)
+  let sockets = start_supervised(beryl.config(wire.phoenix_codec()))
+  let #(bound, listener) = start_mist(sockets, port)
+  TestServer(sockets, bound, listener)
 }
 
-/// Take the listener down hard, taking every live connection with it.
+/// Stop the listener tree and wait until it has released its listening port.
 fn stop_server(server: TestServer) -> Nil {
+  let monitor = process.monitor(server.listener)
   process.unlink(server.listener)
-  process.kill(server.listener)
+  process.send_exit(server.listener)
+  let assert Ok(_) =
+    process.new_selector()
+    |> process.select_specific_monitor(monitor, fn(down) { down })
+    |> process.selector_receive(5000)
+  Nil
 }
 
 /// Start a supervised channel system for tests.
 ///
 /// beryl exposes no public unsupervised start, so tests stand up a real
 /// supervision tree the way an application would.
-fn start_supervised(
-  config: beryl.Config,
-) -> Result(beryl.Channels, actor.StartError) {
-  let supervised = supervisor.config(config)
-  use _root <- result.map(
+fn start_supervised(config: beryl.Config) -> beryl.Sockets {
+  let assert Ok(#(sockets, child)) =
+    bchannel.child_spec(config, handlers: test_channels())
+  let assert Ok(_root) =
     static_supervisor.new(static_supervisor.OneForOne)
-    |> static_supervisor.add(supervisor.start(supervised))
-    |> static_supervisor.start(),
-  )
-  supervisor.channels(supervised)
+    |> static_supervisor.add(child)
+    |> static_supervisor.start()
+  sockets
 }
 
-fn register_channels(channels: beryl.Channels) -> Nil {
+fn test_channels() -> List(bchannel.Handler) {
   let lobby_channel =
-    bchannel.new(fn(_topic, _payload, sock) {
-      bchannel.JoinOk(
-        reply: Some(json.object([#("welcome", json.bool(True))])),
-        socket: sock,
-      )
+    bchannel.handler("test:lobby", fn(_context) {
+      bchannel.accept(Nil)
+      |> bchannel.with_reply(json.object([#("welcome", json.bool(True))]))
     })
-  let assert Ok(_) = beryl.register(channels, "test:lobby", lobby_channel)
 
   let echo_channel =
-    bchannel.new(fn(_topic, _payload, sock) {
-      bchannel.JoinOk(reply: Some(json.object([])), socket: sock)
+    bchannel.handler("test:echo", fn(_context) {
+      bchannel.accept(Nil)
+      |> bchannel.on_message(fn(state, message) {
+        let body =
+          decode.run(message.payload, decode.at(["body"], decode.string))
+          |> result.unwrap("")
+        bchannel.next(state, [
+          bchannel.reply_ok(
+            message.reply,
+            json.object([#("body", json.string(body))]),
+          ),
+        ])
+      })
     })
-    |> bchannel.with_handle_in(fn(_event, payload, sock) {
-      let body =
-        bchannel.decode_payload(payload, {
-          use body <- decode.field("body", decode.string)
-          decode.success(body)
-        })
-        |> result.unwrap("")
-      bchannel.Reply(
-        event: "reply",
-        payload: json.object([#("body", json.string(body))]),
-        socket: sock,
-      )
-    })
-  let assert Ok(_) = beryl.register(channels, "test:echo", echo_channel)
 
   let rejected_channel =
-    bchannel.new(fn(_topic, _payload, _sock) {
-      bchannel.JoinError(reason: bchannel.error("nope"))
+    bchannel.handler("test:rejected", fn(_context) {
+      bchannel.reject(json.object([#("reason", json.string("nope"))]))
     })
-  let assert Ok(_) = beryl.register(channels, "test:rejected", rejected_channel)
 
-  Nil
+  [lobby_channel, echo_channel, rejected_channel]
 }
 
 /// Start a mist listener on an ephemeral port and return the bound port.
-fn start_mist(channels: beryl.Channels, port: Int) -> #(Int, process.Pid) {
+fn start_mist(sockets: beryl.Sockets, port: Int) -> #(Int, process.Pid) {
   let port_subject = process.new_subject()
 
   let handler = fn(req) {
     mist_transport.upgrade(
       req,
-      channels,
-      mist_transport.default_config(test_path),
+      sockets,
+      transport_server.default_config(test_path),
       fn() {
         response.new(404)
         |> response.set_body(mist.Bytes(bytes_tree.new()))

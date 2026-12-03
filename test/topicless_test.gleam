@@ -10,6 +10,7 @@ import gleam/json
 import gleam/option.{None, Some}
 import roost/frame
 import support/fake_transport as fake
+import support/phoenix_frame
 
 const topic = "document:t1:d1"
 
@@ -121,7 +122,7 @@ pub fn stale_join_errors_do_not_close_a_replacement_test() -> Nil {
   let results = begin_join(socket, "replacement", events)
   let assert Ok(_) = process.receive(requests, 1000)
   let stale_error =
-    frame.encode(
+    phoenix_frame.encode(
       join_ref: None,
       ref: Some("1"),
       topic: "",
@@ -257,7 +258,7 @@ fn accept(
 ) -> Nil {
   process.send(
     sink,
-    transport.Text(frame.encode_reply(
+    transport.Text(phoenix_frame.encode_reply(
       join_ref: Some(reference),
       ref: reference,
       topic: topic,
@@ -320,7 +321,7 @@ fn join(
   fake.enqueue_text_after(
     transport,
     10,
-    frame.encode_reply(
+    phoenix_frame.encode_reply(
       join_ref: Some(reference),
       ref: reference,
       topic: topic,
@@ -333,7 +334,7 @@ fn join(
 }
 
 fn push(topic: String, event: String) -> String {
-  frame.encode(
+  phoenix_frame.encode(
     join_ref: None,
     ref: None,
     topic: topic,

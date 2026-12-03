@@ -137,6 +137,8 @@ pub fn collie_connector(
       // Fires however the connection ends — peer close, protocol error, or a
       // send that could not go out.
       |> collie.on_close(fn(_state, _reason) { process.send(sink, Closed) })
+      // Aquamarine owns reconnects; a disconnect must not kill its linked actor.
+      |> collie.with_close_policy(fn(_reason) { collie.close() })
       |> collie.start
 
     case started {

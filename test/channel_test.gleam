@@ -19,6 +19,7 @@ import gleam/option.{None, Some}
 import gleam/result
 import roost/frame as roost_frame
 import support/fake_transport as fake
+import support/phoenix_frame
 
 // 24 hours — long enough that no test in this file ever sees a heartbeat tick.
 const no_heartbeat: Int = 86_400_000
@@ -33,7 +34,7 @@ fn empty_payload() -> json.Json {
 
 /// Build an `ok` join reply for the given join_ref.
 fn ok_join_reply(join_ref: String) -> String {
-  roost_frame.encode_reply(
+  phoenix_frame.encode_reply(
     join_ref: Some(join_ref),
     ref: join_ref,
     topic: test_topic,
@@ -44,7 +45,7 @@ fn ok_join_reply(join_ref: String) -> String {
 
 /// Build an `error` join reply for the given join_ref.
 fn error_join_reply(join_ref: String) -> String {
-  roost_frame.encode_reply(
+  phoenix_frame.encode_reply(
     join_ref: Some(join_ref),
     ref: join_ref,
     topic: test_topic,
@@ -55,7 +56,7 @@ fn error_join_reply(join_ref: String) -> String {
 
 /// Build a `phx_reply` whose payload is missing the `status` field.
 fn malformed_reply(join_ref: String) -> String {
-  roost_frame.encode(
+  phoenix_frame.encode(
     join_ref: Some(join_ref),
     ref: Some(join_ref),
     topic: test_topic,
@@ -110,16 +111,16 @@ pub fn connect_with_maps_a_non_ok_status_to_join_rejected_test() {
   fake.shutdown(f)
 }
 
-pub fn connect_with_maps_a_malformed_reply_payload_to_join_rejected_test() {
+pub fn connect_with_maps_a_malformed_reply_payload_to_decode_failed_test() {
   let f = fake.start()
   fake.enqueue_text(f, malformed_reply("1"))
 
-  assert channel.connect_with(
+  let assert Error(error.DecodeFailed(codec.InvalidFormat(_))) =
+    channel.connect_with(
       test_config(f, phoenix.codec(), no_heartbeat),
       test_topic,
       empty_payload(),
     )
-    == Error(error.JoinRejected("error"))
 
   assert fake.is_closed(f)
   fake.shutdown(f)
@@ -185,7 +186,7 @@ pub fn a_push_arriving_before_the_join_reply_is_delivered_not_dropped_test() {
   // The server pushes first, and only then answers the join.
   fake.enqueue_text(
     f,
-    roost_frame.encode(
+    phoenix_frame.encode(
       join_ref: None,
       ref: None,
       topic: test_topic,
@@ -215,7 +216,7 @@ pub fn connect_with_skips_non_matching_frames_before_the_join_reply_test() {
   // Some unrelated server push arrives before the reply for ref "1".
   fake.enqueue_text(
     f,
-    roost_frame.encode(
+    phoenix_frame.encode(
       join_ref: None,
       ref: None,
       topic: test_topic,
@@ -386,7 +387,7 @@ pub fn heartbeat_replies_never_surface_to_receive_test() {
   process.sleep(50)
   fake.enqueue_text(
     f,
-    roost_frame.encode_reply(
+    phoenix_frame.encode_reply(
       join_ref: None,
       ref: "2",
       topic: roost_frame.heartbeat_topic,
@@ -396,7 +397,7 @@ pub fn heartbeat_replies_never_surface_to_receive_test() {
   )
   fake.enqueue_text(
     f,
-    roost_frame.encode(
+    phoenix_frame.encode(
       join_ref: None,
       ref: None,
       topic: test_topic,
@@ -509,7 +510,7 @@ pub fn frames_arriving_between_a_push_and_its_reply_reach_the_subscriber_test() 
     process.sleep(20)
     fake.enqueue_text(
       f,
-      roost_frame.encode(
+      phoenix_frame.encode(
         join_ref: None,
         ref: None,
         topic: test_topic,
@@ -603,7 +604,7 @@ pub fn connect_exposes_the_accepted_join_reply_test() {
   let f = fake.start()
   fake.enqueue_text(
     f,
-    roost_frame.encode_reply(
+    phoenix_frame.encode_reply(
       join_ref: Some("1"),
       ref: "1",
       topic: test_topic,
@@ -633,7 +634,7 @@ pub fn connect_exposes_the_accepted_join_reply_test() {
 fn reply_to_ref(f: fake.FakeSocket, ref: String, response: json.Json) -> Nil {
   fake.enqueue_text(
     f,
-    roost_frame.encode_reply(
+    phoenix_frame.encode_reply(
       join_ref: Some("1"),
       ref: ref,
       topic: test_topic,
@@ -689,7 +690,7 @@ pub fn receive_returns_the_next_application_frame_test() {
   let ch = connect_with_fake(f)
 
   let server_push =
-    roost_frame.encode(
+    phoenix_frame.encode(
       join_ref: None,
       ref: None,
       topic: test_topic,
@@ -714,7 +715,7 @@ pub fn receive_skips_a_binary_frame_and_returns_the_next_text_frame_test() {
   fake.enqueue_binary(f, <<255, 0, 1>>)
   fake.enqueue_text(
     f,
-    roost_frame.encode(
+    phoenix_frame.encode(
       join_ref: None,
       ref: None,
       topic: test_topic,
@@ -737,7 +738,7 @@ pub fn receive_skips_a_heartbeat_reply_and_returns_the_next_channel_frame_test()
   // Heartbeat reply: phx_reply on the reserved heartbeat topic.
   fake.enqueue_text(
     f,
-    roost_frame.encode_reply(
+    phoenix_frame.encode_reply(
       join_ref: None,
       ref: "99",
       topic: roost_frame.heartbeat_topic,
@@ -747,7 +748,7 @@ pub fn receive_skips_a_heartbeat_reply_and_returns_the_next_channel_frame_test()
   )
   fake.enqueue_text(
     f,
-    roost_frame.encode(
+    phoenix_frame.encode(
       join_ref: None,
       ref: None,
       topic: test_topic,
@@ -769,7 +770,7 @@ pub fn receive_returns_channel_closed_on_a_phx_close_event_test() {
 
   fake.enqueue_text(
     f,
-    roost_frame.encode(
+    phoenix_frame.encode(
       join_ref: None,
       ref: None,
       topic: test_topic,
@@ -790,7 +791,7 @@ pub fn receive_returns_channel_closed_on_a_phx_error_event_test() {
 
   fake.enqueue_text(
     f,
-    roost_frame.encode(
+    phoenix_frame.encode(
       join_ref: None,
       ref: None,
       topic: test_topic,

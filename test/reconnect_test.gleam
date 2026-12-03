@@ -16,6 +16,7 @@ import gleam/option.{None, Some}
 import gleam/string
 import roost/frame as roost_frame
 import support/fake_transport as fake
+import support/phoenix_frame
 
 const no_heartbeat: Int = 86_400_000
 
@@ -430,7 +431,7 @@ fn drain_to_rejoin(
 }
 
 fn ok_reply(topic: String, ref: String) -> String {
-  roost_frame.encode_reply(
+  phoenix_frame.encode_reply(
     join_ref: Some(ref),
     ref: ref,
     topic: topic,
@@ -440,7 +441,7 @@ fn ok_reply(topic: String, ref: String) -> String {
 }
 
 fn error_reply(topic: String, ref: String) -> String {
-  roost_frame.encode_reply(
+  phoenix_frame.encode_reply(
     join_ref: Some(ref),
     ref: ref,
     topic: topic,
@@ -450,7 +451,7 @@ fn error_reply(topic: String, ref: String) -> String {
 }
 
 fn server_push(topic: String, event: String) -> String {
-  roost_frame.encode(
+  phoenix_frame.encode(
     join_ref: None,
     ref: None,
     topic: topic,

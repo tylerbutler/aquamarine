@@ -84,6 +84,41 @@ pub fn matches_a_join_reply_by_ref_and_reads_its_status_test() {
   assert codec.reply_status(reply) == Ok(Nil)
 }
 
+pub fn preserves_the_original_reply_envelope_test() {
+  let codec = phoenix.codec()
+  let payload =
+    json.object([
+      #("status", json.string("error")),
+      #("response", json.object([#("reason", json.string("not allowed"))])),
+      #("metadata", json.object([#("attempt", json.int(3))])),
+    ])
+  let text =
+    json.preprocessed_array([
+      json.string("7"),
+      json.string("7"),
+      json.string("test:lobby"),
+      json.string(fixtures.reply_event),
+      payload,
+    ])
+    |> json.to_string
+
+  let assert Ok(reply) = codec.decode(text)
+  assert_payload_matches(reply.payload, payload)
+  assert codec.matches_reply(reply, "7")
+  assert codec.reply_status(reply) == Error("not allowed")
+}
+
+pub fn rejects_reply_envelopes_without_a_status_or_response_test() {
+  let codec = phoenix.codec()
+  [
+    "[\"7\",\"7\",\"test:lobby\",\"phx_reply\",{\"response\":{}}]",
+    "[\"7\",\"7\",\"test:lobby\",\"phx_reply\",{\"status\":\"ok\"}]",
+  ]
+  |> list.each(fn(text) {
+    let assert Error(aquamarine_codec.InvalidFormat(_)) = codec.decode(text)
+  })
+}
+
 pub fn correlates_a_refless_reply_via_matches_reply_test() {
   let refless = refless_codec()
   let reply =

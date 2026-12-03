@@ -11,7 +11,7 @@ packages = [
   { name = "beryl_heirloom", version = "0.1.0", build_tools = ["gleam"], requirements = ["gleam_erlang", "gleam_stdlib"], source = "git", repo = "https://github.com/tylerbutler/beryl.git", commit = "448f99edb78019e5c2cabceb164513a11ac80f85", path = "packages/beryl_heirloom" },
   { name = "beryl_mist", version = "0.4.3", build_tools = ["gleam"], requirements = ["beryl", "gleam_erlang", "gleam_http", "gleam_stdlib", "glisten", "mist"], source = "git", repo = "https://github.com/tylerbutler/beryl.git", commit = "448f99edb78019e5c2cabceb164513a11ac80f85", path = "packages/beryl_mist" },
   { name = "beryl_protocol", version = "0.1.0", build_tools = ["gleam"], requirements = ["gleam_json", "gleam_stdlib"], source = "git", repo = "https://github.com/tylerbutler/beryl.git", commit = "448f99edb78019e5c2cabceb164513a11ac80f85", path = "packages/beryl_protocol" },
-  { name = "collie", version = "3.0.0", build_tools = ["gleam"], requirements = ["exception", "gleam_crypto", "gleam_erlang", "gleam_http", "gleam_otp", "gleam_stdlib", "logging", "websocks"], otp_app = "collie", source = "hex", outer_checksum = "A419EA772E07F5F71F327706DC318440525AF9E3249E915F7A76B3E3C25658D7" },
+  { name = "collie", version = "4.1.0", build_tools = ["gleam"], requirements = ["exception", "gleam_crypto", "gleam_erlang", "gleam_http", "gleam_otp", "gleam_stdlib", "logging", "websocks"], otp_app = "collie", source = "hex", outer_checksum = "A124C7A98E35C7401F38E70D95F3E18DE74E0E6F44E3A023DB74748BC8070E79" },
   { name = "envoy", version = "1.2.0", build_tools = ["gleam"], requirements = ["gleam_stdlib"], otp_app = "envoy", source = "hex", outer_checksum = "9C6FBB6BFA02A52798BEEC5977A738CAD6E4A057F4B67FD0C8061AD2502C191A" },
   { name = "exception", version = "2.1.1", build_tools = ["gleam"], requirements = ["gleam_stdlib"], otp_app = "exception", source = "hex", outer_checksum = "6BDEA95248093599391C3B5DF1835C5C6A86C353C2F99CE539B450E3432FE117" },
   { name = "gleam_crypto", version = "1.6.0", build_tools = ["gleam"], requirements = ["gleam_stdlib"], otp_app = "gleam_crypto", source = "hex", outer_checksum = "2DE9E4EF53CF6FEE049D4F765731F7178F7A11AEFAE00EEE63BF7536B354AD3F" },
@@ -41,7 +41,7 @@ packages = [
 [requirements]
 beryl = { git = "https://github.com/tylerbutler/beryl.git", ref = "v0.6", path = "packages/beryl" }
 beryl_mist = { git = "https://github.com/tylerbutler/beryl.git", ref = "v0.6", path = "packages/beryl_mist" }
-collie = { version = ">= 3.0.0 and < 4.0.0" }
+collie = { version = ">= 4.1.0 and < 5.0.0" }
 gleam_erlang = { version = ">= 1.0.0 and < 2.0.0" }
 gleam_http = { version = ">= 4.3.0 and < 5.0.0" }
 gleam_json = { version = ">= 3.0.0 and < 4.0.0" }

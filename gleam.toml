@@ -12,7 +12,7 @@ gleam_erlang = ">= 1.0.0 and < 2.0.0"
 gleam_otp = ">= 1.0.0 and < 2.0.0"
 gleam_json = ">= 3.0.0 and < 4.0.0"
 logging = ">= 1.5.0 and < 2.0.0"
-collie = ">= 3.0.0 and < 4.0.0"
+collie = ">= 4.1.0 and < 5.0.0"
 gleam_http = ">= 4.3.0 and < 5.0.0"
 roost = { git = "https://github.com/tylerbutler/roost.git", ref = "main" }
 
