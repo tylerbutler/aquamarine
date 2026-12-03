@@ -1,0 +1,36 @@
+schema = "trellis.release_intent/1"
+base = "main"
+branch = "release/pending"
+base_commit = "e6e230171fd923e55e5b5c606cc61ea0db5c2985"
+
+[intent]
+bump = []
+set = []
+
+[packages.aquamarine]
+path = "./gleam.toml"
+current = "0.1.0"
+next = "0.2.0"
+
+[inputs]
+".changes/unreleased/aquamarine-adapt-the-phoenix-codec.toml" = "e8b0fe41e6eaa6b359af0902d0093ee88d2fd2ff"
+".changes/unreleased/aquamarine-upgrade-the-collie-websocket.toml" = "963b8996b4a7ee2730b3ff78c93d1b88db61dcf5"
+"@release_config" = """
+members = ["."]
+
+[publish]
+exact_tag_format = "v{version}"
+package_tags = ["exact"]
+
+[publish.lifecycle]
+default = "git_only"
+"""
+"gleam.toml" = "90ee6ed83c2eac20d0752f14ebd0f846dde3c047"
+"src/aquamarine.gleam" = "bcac5fd90cb1475242c0524179b7b7af087f47f5"
+"src/aquamarine/backoff.gleam" = "bcf00605d4df503cbf0a68c5b32db2e169af5d7f"
+"src/aquamarine/channel.gleam" = "2389ba3525fca4376d86baa7bab84074df4c86b4"
+"src/aquamarine/codec.gleam" = "a4621ac82db3d8c6a61e25bf5076d498b6d71126"
+"src/aquamarine/error.gleam" = "31ff4423c02eb8fad79899cedea78555dee71628"
+"src/aquamarine/phoenix.gleam" = "b3aab1c0d3181d55f42eea87134514fb3351aea3"
+"src/aquamarine/socket.gleam" = "334b9ecbb2416ea8d077f26a364ac601b50a1e1d"
+"src/aquamarine/transport.gleam" = "bd4c644408847a36dd63d6ba7c999c7bdd4700dd"
