@@ -1,3 +1,0 @@
-package = "aquamarine"
-kind = "Changed"
-body = "Upgrade the Collie WebSocket client dependency to 4.1 or later in the 4.x series. Keep disconnects in-band so the socket actor can reconnect."

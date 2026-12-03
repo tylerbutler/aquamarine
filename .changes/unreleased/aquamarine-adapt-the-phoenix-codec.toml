@@ -1,3 +1,0 @@
-package = "aquamarine"
-kind = "Fixed"
-body = "Adapt the Phoenix codec to the current Roost frame API while preserving reply payloads. Malformed reply envelopes now return DecodeFailed instead of JoinRejected."
