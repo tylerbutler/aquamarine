@@ -3,3 +3,7 @@
 /build
 erl_crash.dump
 .impeccable/
+
+
+# APM dependencies
+apm_modules/
